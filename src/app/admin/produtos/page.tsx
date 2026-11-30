@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { HomeFeaturedProducts } from "@/components/admin/home-featured-products";
@@ -6,6 +7,7 @@ import { ProductEditor, ProductDelete } from "@/components/admin/product-editor"
 import { requireAdmin } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { productIdentity } from "@/lib/product-identity";
 
 type AdminProductGroup =
   | "todos"
@@ -95,7 +97,7 @@ function buildProductsAdminHref({
 }
 
 
-export default async function AdminProductsPage({ searchParams }: { searchParams: Promise<{ marca?: string; tipo?: string; q?: string; preferidos?: string; novo?: string; editar?: string; pagina?: string }> }) {
+export default async function AdminProductsPage({ searchParams }: { searchParams: Promise<{ marca?: string; tipo?: string; q?: string; preferidos?: string; novo?: string; editar?: string; pagina?: string; saved?: string; deleteBlocked?: string }> }) {
   await requireAdmin();
   const params = await searchParams;
   const group = isAdminProductGroup(params.tipo) ? params.tipo : "todos";
@@ -110,13 +112,20 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
   const page = Math.max(1, Math.min(pages, Number(params.pagina) || 1));
   const visible = filtered.slice((page - 1) * 20, page * 20);
-  const editing = products.find((p) => p.id === params.editar);
+  const editing = params.novo === "1" ? undefined : products.find((p) => p.id === params.editar);
+  const identities = new Map<string, typeof products>();
+  for (const product of products) { const key = productIdentity(product); identities.set(key, [...(identities.get(key) ?? []), product]); }
+  const duplicates = [...identities.values()].filter((group) => group.length > 1);
   const href = buildProductsAdminHref({ brandSlug, group, query });
   const pageHref = (n: number) => `${href}${href.includes("?") ? "&" : "?"}pagina=${n}`;
   return <AdminShell title="Produtos" description="Gerir catálogo, fotografias, preços e disponibilidade.">
     <div className="space-y-4">
+      {params.saved === "1" ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">Produto guardado com sucesso.</p> : null}
+      {params.deleteBlocked === "1" ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">O produto foi preservado porque tem histórico, encomendas ou favoritos. Pode desativá-lo para o ocultar do catálogo.</p> : null}
+      {duplicates.length ? <details className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><summary className="cursor-pointer">{duplicates.length} grupos de produtos duplicados para revisão</summary><p className="my-2 text-xs">Nenhum registo foi eliminado ou fundido. Reveja o stock e o histórico antes de desativar uma cópia.</p>{duplicates.map((group) => <div key={group[0].id} className="my-2 flex flex-wrap gap-2">{group.map((p) => <Link key={p.id} className="underline" href={`/admin/produtos?editar=${p.id}#editar-produto`}>{p.name} · {p.sizeLabel} · Stock {p.stock} · {p.active ? "Ativo" : "Inativo"}</Link>)}</div>)}</details> : null}
+      {params.editar && !editing && params.novo !== "1" ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">O produto solicitado já não existe. Nenhum formulário de criação foi aberto.</p> : null}
       <div className="flex justify-end"><Link href="/admin/produtos?novo=1#novo-produto" className="rounded-xl bg-[color:var(--atlantic)] px-4 py-3 text-sm text-white">+ Novo produto</Link></div>
-      {params.novo === "1" || editing ? <section id={editing ? "editar-produto" : "novo-produto"} className="rounded-2xl border border-[color:var(--line)] bg-white p-4"><h2 className="mb-4 font-serif text-2xl">{editing ? `Editar · ${editing.name}` : "Novo produto"}</h2><ProductEditor product={editing} brands={brands} categories={categories} types={types} />{editing ? <ProductDelete id={editing.id} /> : null}</section> : null}
+      {params.novo === "1" || editing ? <section id={editing ? "editar-produto" : "novo-produto"} className="rounded-2xl border border-[color:var(--line)] bg-white p-4"><h2 className="mb-4 font-serif text-2xl">{editing ? `Editar · ${editing.name}` : "Novo produto"}</h2><ProductEditor key={editing?.id ?? "new-product"} product={editing} creationId={editing ? undefined : randomUUID()} brands={brands} categories={categories} types={types} />{editing ? <ProductDelete id={editing.id} /> : null}</section> : null}
       <HomeFeaturedProducts products={products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, brandName: p.brand.name }))} initialSelectedIds={products.filter((p) => p.active && p.homeFeatured).map((p) => p.id)} saved={params.preferidos === "guardados"} />
       <section className="rounded-2xl border border-[color:var(--line)] bg-white p-3 sm:p-4">
         <h2 className="mb-3 font-serif text-xl">Organizar produtos</h2>

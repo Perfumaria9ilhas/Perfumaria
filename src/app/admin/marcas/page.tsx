@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 export default async function AdminBrandsPage() {
   await requireAdmin();
-  const brands = await prisma.brand.findMany({ orderBy: { name: "asc" } });
+  const brands = await prisma.brand.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { products: true } } } });
 
   return (
     <AdminShell title="Marcas" description="CRUD simples para as marcas do catálogo.">
@@ -33,7 +33,8 @@ export default async function AdminBrandsPage() {
               </form>
               <form action={deleteBrand} className="mt-3">
                 <input type="hidden" name="id" value={brand.id} />
-                <button className="text-sm text-red-500">Eliminar marca</button>
+                <button disabled={brand._count.products > 0} className="text-sm text-red-500 disabled:opacity-50">Eliminar marca</button>
+                {brand._count.products > 0 ? <p className="mt-1 text-xs text-slate-500">{brand._count.products} produtos associados. Reatribua-os antes de eliminar.</p> : null}
               </form>
             </article>
           ))}

@@ -1,7 +1,8 @@
 "use server";
 
 import { saveUploadedImage } from "@/lib/image-storage";
-import { Prisma, ProductAudience, ProductConcentration, StockMovementType } from "@prisma/client";
+import { ProductAudience, ProductConcentration, StockMovementType } from "@prisma/client";
+import { deleteUnusedProductGroup, deleteProductWithoutHistory, persistProduct, ProductSaveError } from "@/lib/product-management";
 import { after } from "next/server";
 import { notifyAdminSafely } from "@/lib/admin-push";
 import { revalidatePath } from "next/cache";
@@ -47,13 +48,15 @@ const defaultProductImage = "";
 
 const productSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(2),
+  version: z.string().datetime().optional(),
+  creationId: z.string().uuid().optional(),
+  name: z.string().trim().min(2),
   brandId: z.string().min(1),
   categoryId: z.string().min(1),
   description: z.string().min(10),
   inspiredBy: z.string().optional(),
   durationLabel: z.string().optional(),
-  sizeLabel: z.string().min(1),
+  sizeLabel: z.string().trim().min(1).max(40),
   priceInEuros: z.string().min(1),
   salePriceInEuros: z.string().optional().nullable(),
   stock: z.coerce.number().int().min(0),
@@ -276,7 +279,7 @@ export async function saveBrand(formData: FormData) {
 export async function deleteBrand(formData: FormData) {
   await requireAdmin();
   const id = z.string().parse(formData.get("id"));
-  await prisma.brand.delete({ where: { id } });
+  await deleteUnusedProductGroup(prisma, "brand", id);
   revalidatePath("/admin");
   revalidatePath("/admin/marcas");
   revalidatePath("/catalogo");
@@ -320,7 +323,7 @@ export async function saveCategory(formData: FormData) {
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = z.string().parse(formData.get("id"));
-  await prisma.category.delete({ where: { id } });
+  await deleteUnusedProductGroup(prisma, "category", id);
   revalidatePath("/admin");
   revalidatePath("/admin/categorias");
   revalidatePath("/catalogo");
@@ -387,102 +390,103 @@ export async function deleteProductType(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function saveProduct(formData: FormData) {
-  await requireAdmin();
+export async function saveProduct(_state: { error: string; existingProductId?: string }, formData: FormData): Promise<{ error: string; existingProductId?: string }> {
+  const admin = await requireAdmin();
+  try {
 
-  const imageFile = formData.get("imageFile");
-  const currentImageUrl = formData.get("currentImageUrl")?.toString().trim() ?? "";
+    const imageFile = formData.get("imageFile");
+    const currentImageUrl = formData.get("currentImageUrl")?.toString().trim() ?? "";
 
-  const parsed = productSchema.parse({
-    id: formData.get("id") || undefined,
-    name: formData.get("name"),
-    brandId: formData.get("brandId"),
-    categoryId: formData.get("categoryId"),
-    description: formData.get("description"),
-    inspiredBy: formData.get("inspiredBy") || undefined,
-    durationLabel: formData.get("durationLabel") || undefined,
-    sizeLabel: formData.get("sizeLabel"),
-    priceInEuros: formData.get("priceInEuros"),
-    salePriceInEuros: formData.get("salePriceInEuros") || undefined,
-    stock: formData.get("stock"),
-    audience: formData.get("audience"),
-    productTypeId: formData.get("productTypeId"),
-    availableInFiveMl: formData.get("availableInFiveMl") === "on",
-    availableInTenMl: formData.get("availableInTenMl") === "on",
-    active: formData.get("active") === "on",
-    featured: formData.get("featured") === "on",
-    bestseller: formData.get("bestseller") === "on",
-  });
-
-  const productType = await prisma.productType.findUnique({
-    where: { id: parsed.productTypeId },
-    select: { name: true },
-  });
-
-  if (!productType) {
-    throw new Error("Tipo de produto não encontrado");
-  }
-
-  const priceInCents = parseEuroPriceToCents(parsed.priceInEuros);
-  const rawSalePriceInCents = parseEuroPriceToCents(parsed.salePriceInEuros ?? undefined);
-
-  if (priceInCents === null) {
-    throw new Error("Preço base inválido");
-  }
-
-  const salePriceInCents =
-    rawSalePriceInCents && rawSalePriceInCents < priceInCents
-      ? rawSalePriceInCents
-      : null;
-
-  let finalImageUrl = currentImageUrl || defaultProductImage;
-
-  if (typeof imageFile !== "string" && imageFile && imageFile.size > 0) {
-    finalImageUrl = await saveUploadedImage(imageFile);
-  }
-
-  const data = {
-    name: parsed.name,
-    brandId: parsed.brandId,
-    categoryId: parsed.categoryId,
-    description: parsed.description,
-    inspiredBy: parsed.inspiredBy?.toString().trim() || null,
-    durationLabel: parsed.durationLabel?.toString().trim() || null,
-    sizeLabel: parsed.sizeLabel.trim(),
-    priceInCents,
-    salePriceInCents,
-    stock: parsed.stock,
-    imageUrl: finalImageUrl,
-    audience: parsed.audience,
-    concentration: getLegacyConcentrationForProductTypeName(productType.name),
-    productTypeId: parsed.productTypeId,
-    availableInFiveMl: parsed.availableInFiveMl,
-    availableInTenMl: parsed.availableInTenMl,
-    active: parsed.active,
-    featured: parsed.featured,
-    bestseller: parsed.bestseller,
-  };
-
-  if (parsed.id) {
-    await prisma.product.update({
-      where: { id: parsed.id },
-      data: parsed.active ? data : { ...data, homeFeatured: false },
+    const parsed = productSchema.parse({
+      id: formData.get("id") || undefined,
+      version: formData.get("version") || undefined,
+      creationId: formData.get("creationId") || undefined,
+      name: formData.get("name"),
+      brandId: formData.get("brandId"),
+      categoryId: formData.get("categoryId"),
+      description: formData.get("description"),
+      inspiredBy: formData.get("inspiredBy") || undefined,
+      durationLabel: formData.get("durationLabel") || undefined,
+      sizeLabel: formData.get("sizeLabel"),
+      priceInEuros: formData.get("priceInEuros"),
+      salePriceInEuros: formData.get("salePriceInEuros") || undefined,
+      stock: formData.get("stock"),
+      audience: formData.get("audience"),
+      productTypeId: formData.get("productTypeId"),
+      availableInFiveMl: formData.get("availableInFiveMl") === "on",
+      availableInTenMl: formData.get("availableInTenMl") === "on",
+      active: formData.get("active") === "on",
+      featured: formData.get("featured") === "on",
+      bestseller: formData.get("bestseller") === "on",
     });
-  } else {
-    const baseSlug = slugify(parsed.name) || "produto";
-    for (let suffix = 1; ; suffix += 1) {
-      const slug = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`;
-      try {
-        await prisma.product.create({ data: { ...data, slug } });
-        break;
-      } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
-      }
+
+    const productType = await prisma.productType.findUnique({
+      where: { id: parsed.productTypeId },
+      select: { name: true },
+    });
+
+    if (!productType) {
+      throw new ProductSaveError("Tipo de produto não encontrado.");
     }
+
+    const parseProductPrice = (value: string) => {
+      if (!/^\d+(?:[.,]\d{1,2})?$/.test(value.trim())) throw new ProductSaveError("Introduza um preço válido, com até duas casas decimais.");
+      const cents = Math.round(Number(value.trim().replace(",", ".")) * 100);
+      if (!Number.isSafeInteger(cents) || cents > 2147483647) throw new ProductSaveError("O preço introduzido é demasiado elevado.");
+      return cents;
+    };
+    const priceInCents = parseProductPrice(parsed.priceInEuros);
+    const rawSalePriceInCents = parsed.salePriceInEuros?.trim() ? parseProductPrice(parsed.salePriceInEuros) : null;
+
+    if (priceInCents <= 0) {
+      throw new ProductSaveError("O preço base deve ser superior a zero.");
+    }
+    if (rawSalePriceInCents !== null && (rawSalePriceInCents <= 0 || rawSalePriceInCents >= priceInCents)) throw new ProductSaveError("O preço promocional deve ser superior a zero e inferior ao preço base.");
+
+    const salePriceInCents =
+      rawSalePriceInCents && rawSalePriceInCents < priceInCents
+        ? rawSalePriceInCents
+        : null;
+
+    let finalImageUrl = currentImageUrl || defaultProductImage;
+
+    if (typeof imageFile !== "string" && imageFile && imageFile.size > 0) {
+      finalImageUrl = await saveUploadedImage(imageFile);
+    }
+
+    const data = {
+      name: parsed.name,
+      brandId: parsed.brandId,
+      categoryId: parsed.categoryId,
+      description: parsed.description,
+      inspiredBy: parsed.inspiredBy?.toString().trim() || null,
+      durationLabel: parsed.durationLabel?.toString().trim() || null,
+      sizeLabel: parsed.sizeLabel.trim(),
+      priceInCents,
+      salePriceInCents,
+      stock: parsed.stock,
+      imageUrl: finalImageUrl,
+      audience: parsed.audience,
+      concentration: getLegacyConcentrationForProductTypeName(productType.name),
+      productTypeId: parsed.productTypeId,
+      availableInFiveMl: parsed.availableInFiveMl,
+      availableInTenMl: parsed.availableInTenMl,
+      active: parsed.active,
+      featured: parsed.featured,
+      bestseller: parsed.bestseller,
+    };
+
+    await persistProduct(prisma, { id: parsed.id, version: parsed.version, creationId: parsed.creationId, data }, admin.id!);
+  } catch (error) {
+    if (error instanceof ProductSaveError) return { error: error.message, existingProductId: error.existingProductId };
+    if (error instanceof z.ZodError) return { error: "Reveja os campos obrigatórios: nome, descrição (mínimo 10 caracteres), marca, categoria, tipo, tamanho, preço e stock." };
+    console.error("Product save failed", error instanceof Error ? error.name : "UnknownError");
+    return { error: "Não foi possível guardar o produto. Os dados não foram substituídos. Tente novamente ou atualize a página." };
   }
 
   revalidatePath("/admin");
   revalidatePath("/admin/produtos");
+  revalidatePath("/admin/stock");
   after(notifyAdminSafely);
   revalidatePath("/catalogo");
   revalidatePath("/");
@@ -525,7 +529,12 @@ export async function saveHomeFeaturedProducts(formData: FormData) {
 export async function deleteProduct(formData: FormData) {
   await requireAdmin();
   const id = z.string().parse(formData.get("id"));
-  await prisma.product.delete({ where: { id } });
+  try {
+    await deleteProductWithoutHistory(prisma, id);
+  } catch (error) {
+    if (error instanceof ProductSaveError) redirect(`/admin/produtos?editar=${encodeURIComponent(id)}&deleteBlocked=1#editar-produto`);
+    throw error;
+  }
   revalidatePath("/admin");
   revalidatePath("/admin/produtos");
   after(notifyAdminSafely);

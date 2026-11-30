@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 export default async function AdminCategoriesPage() {
   await requireAdmin();
-  const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+  const categories = await prisma.category.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { products: true } } } });
 
   return (
     <AdminShell title="Categorias" description="Categorias Prisma reutilizadas no catálogo e no admin.">
@@ -33,7 +33,8 @@ export default async function AdminCategoriesPage() {
               </form>
               <form action={deleteCategory} className="mt-3">
                 <input type="hidden" name="id" value={category.id} />
-                <button className="text-sm text-red-500">Eliminar categoria</button>
+                <button disabled={category._count.products > 0} className="text-sm text-red-500 disabled:opacity-50">Eliminar categoria</button>
+                {category._count.products > 0 ? <p className="mt-1 text-xs text-slate-500">{category._count.products} produtos associados. Reatribua-os antes de eliminar.</p> : null}
               </form>
             </article>
           ))}
