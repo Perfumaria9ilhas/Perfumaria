@@ -58,9 +58,9 @@ export async function persistProduct(db: Pick<PrismaClient, "$transaction">, inp
 export async function deleteProductWithoutHistory(db: Pick<PrismaClient, "$transaction">, id: string) {
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${id} FOR UPDATE`;
-    const history = await tx.product.findUnique({ where: { id }, select: { _count: { select: { stockMovements: true, orderItems: true, favorites: true } } } });
+    const history = await tx.product.findUnique({ where: { id }, select: { _count: { select: { stockMovements: true, orderItems: true, favorites: true, supplierQuotes:true,purchaseItems:true } } } });
     if (!history) throw new ProductSaveError("Este produto já não existe.");
-    if (Object.values(history._count).some(Boolean)) throw new ProductSaveError("Este produto tem histórico, encomendas ou favoritos. Desative-o em vez de o eliminar para preservar os dados.");
+    if (Object.values(history._count).some(Boolean)) throw new ProductSaveError("Este produto tem histórico, encomendas, preços de fornecedores ou favoritos. Desative-o em vez de o eliminar para preservar os dados.");
     await tx.product.delete({ where: { id } });
   });
 }

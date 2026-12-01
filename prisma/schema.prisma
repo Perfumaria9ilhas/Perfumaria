@@ -85,6 +85,9 @@ model ProductType {
 }
 
 model Product {
+  sku String? @unique
+  supplierQuotes SupplierQuote[]
+  purchaseItems PurchaseItem[]
   id               String            @id @default(cuid())
   name             String
   slug             String            @unique
@@ -548,4 +551,108 @@ model CustomerFavorite {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   @@id([customerId, productId])
+}
+
+model Supplier {
+  id String @id @default(cuid())
+  name String
+  active Boolean @default(true)
+  details Json @default("{}")
+  version Int @default(0)
+  quotes SupplierQuote[]
+  orders PurchaseOrder[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SupplierQuote {
+  id String @id @default(cuid())
+  supplierId String
+  productId String
+  priceInCents Int
+  freightInCents Int @default(0)
+  discountBps Int @default(0)
+  url String @default("")
+  version Int @default(0)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  updatedAt DateTime @updatedAt
+  @@unique([supplierId, productId])
+}
+
+model PurchaseOrder {
+  id String @id
+  supplierId String
+  status String @default("ORDERED")
+  paid Boolean @default(false)
+  freightInCents Int @default(0)
+  otherInCents Int @default(0)
+  discountInCents Int @default(0)
+  orderedAt DateTime
+  expectedAt DateTime?
+  carrier String @default("")
+  tracking String @default("")
+  notes String @default("")
+  version Int @default(0)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items PurchaseItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PurchaseItem {
+  id String @id
+  orderId String
+  productId String
+  quantity Int
+  received Int @default(0)
+  unitPriceInCents Int
+  order PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  @@unique([orderId, productId])
+}
+
+model ProcurementEvent {
+  id String @id
+  entityId String
+  kind String
+  actorId String
+  signature String
+  data Json
+  createdAt DateTime @default(now())
+  @@index([entityId, createdAt])
+}
+
+model BusinessSale {
+ cancelled Boolean @default(false)
+ contactId String?
+ id String @id
+ customerAccountId String?
+ channel String @default("")
+ method String @default("")
+ notes String @default("")
+ discountInCents Int @default(0)
+ subtotalInCents Int
+ createdAt DateTime @default(now())
+}
+
+model BusinessContact {
+ id String @id @default(cuid())
+ name String
+ email String? @unique
+ phone String @default("")
+ notes String @default("")
+ accountId String? @unique
+ version Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+
+model AdminImportPlan {
+ id String @id
+ actorId String
+ payload Json
+ expiresAt DateTime
+ appliedAt DateTime?
+ createdAt DateTime @default(now())
 }

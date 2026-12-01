@@ -4,6 +4,11 @@ import { requireAdmin } from "@/lib/auth";
 import { logoutAdmin } from "@/actions/admin";
 import { AdminShell } from "@/components/admin/admin-shell";
 const links = [
+  { href: "/admin/encomendas-fornecedores", label: "Encomendas a fornecedores", text: "Preparar compras e receber mercadoria", icon: Boxes },
+  { href: "/admin/precos", label: "Comparar preços", text: "Fornecedores, custos e margens", icon: Tags },
+  { href: "/admin/fornecedores", label: "Fornecedores", text: "Contactos e condições comerciais", icon: Store },
+  { href: "/admin/clientes", label: "Clientes", text: "Histórico de compras e pendências", icon: House },
+  { href: "/admin/relatorios", label: "Excel e relatórios", text: "Exportações e importações", icon: FileText },
   { href: "/admin/descontos", label: "Descontos", text: "Criar e gerir promoções", icon: Tags },
   { href: "/admin/estatisticas", label: "Estatísticas", text: "Vendas e desempenho", icon: BarChart3 },
   { href: "/admin/loja", label: "Página inicial", text: "Imagens e secções da loja", icon: House },

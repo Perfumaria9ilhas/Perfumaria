@@ -6,7 +6,7 @@
 .admin-more-list small { color: #64748b; font-size: 12px; margin-top: 3px; }
 .admin-more-logout { width: 100%; display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 50px; background: #fff1f2; color: #b91c1c; border-radius: 14px; }
 @media (max-width: 1023px) {
-  .admin-app { --sand-soft: #f5f6f8; --gold: #b18b55; --line: #e7e8eb; --atlantic: #967341; background: #f5f6f8; }
+  .admin-app { --sand-soft: #fbfaf6; --gold: #ab842c; --line: #e6dfd1; --atlantic: #987322; background: #fbfaf6; }
   .admin-mobile-header { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; background: #151515; color: white; padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
   .admin-mobile-header > a { display: flex; align-items: center; gap: 10px; min-height: 40px; }
   .admin-mobile-header > a > svg { color: #d5b376; }
@@ -97,7 +97,9 @@
 }
 
 @media (min-width: 1024px) {
-  .admin-app .admin-layout > div > header { background: #171717; }
-  .admin-app .admin-layout > div > header h1 { color: white; }
-  .admin-app .admin-layout > div > header p { color: #c9c4ba; }
+  .admin-app .admin-layout > div > header { background: #fffdf9; }
+  .admin-app .admin-layout > div > header h1 { color: #302a22; }
+  .admin-app .admin-layout > div > header p { color: #6b6255; }
 }
+
+.admin-app .admin-mobile-header .admin-bell,.admin-app .admin-mobile-header .admin-bell svg{color:#987322;}

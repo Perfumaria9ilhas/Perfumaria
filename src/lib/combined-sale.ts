@@ -1,3 +1,4 @@
+import {prepareBusinessSale} from "./business-sale";
 import { resolveCatalogPrice, productPromotionSelect } from "./promotion-select";
 import { readHomepageState } from "./homepage-config";
 import { decantKitPrice } from "./promotions";
@@ -7,8 +8,11 @@ import { StockDeliveryStatus, StockMovementReason, StockMovementType, StockSaleS
 import { z } from "zod";
 import { getSalePriceInCents } from "@/lib/format";
 export const combinedSaleSchema = z.object({
-  customerName: z.string().trim().min(2),
-  saleOrigin: z.enum(["WhatsApp", "Instagram", "Facebook", "Site", "Feira", "Presencial", "Google", "Outro"]).optional().nullable(),
+  customerName: z.string().trim().max(120).default("Cliente de balcão").transform(v=>v||"Cliente de balcão"),
+  customerAccountId:z.string().optional().nullable(),
+  discountKind:z.enum(["AMOUNT","PERCENT"]).default("AMOUNT"),discount:z.number().int().min(0).max(100000000).default(0),
+  paymentMethod:z.enum(["CASH","MBWAY","TRANSFER","CARD","OTHER"]).optional(),receivedInCents:z.number().int().nonnegative().optional(),notes:z.string().max(2000).optional(),saleAt:z.iso.datetime().optional(),
+  saleOrigin: z.enum(["WhatsApp", "Instagram", "Facebook", "Site", "Feira", "Presencial", "Google", "Outro", "Online", "Loja móvel", "Loja física"]).optional().nullable(),
   status: z.nativeEnum(StockSaleStatus),
   deliveryStatus: z.nativeEnum(StockDeliveryStatus),
   perfumeLines: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().positive() })).max(50),
@@ -31,6 +35,7 @@ export class CombinedSalePriceError extends Error {
 export async function saveCombinedSale(db: Pick<PrismaClient, "$transaction">, data: z.infer<typeof combinedSaleSchema>, actor?: { id: string; name: string; kind: string }) {
 
   const saleGroupId = data.requestId ?? randomUUID();
+  const customerName=data.customerName==="Cliente de balcão"?`Cliente de balcão · ${saleGroupId.slice(0,8)}`:data.customerName;
   const signature = createHash("sha256").update(JSON.stringify(data)).digest("hex");
   const audit = data.requestId ? ` [pedido:${signature}]` : "";
   const allIds = [...new Set([...data.perfumeLines.map((line) => line.productId), ...data.decantLines.map((line) => line.productId), ...data.kitProductIds, ...data.kits.flatMap(kit => kit.productIds)])];
@@ -64,7 +69,7 @@ export async function saveCombinedSale(db: Pick<PrismaClient, "$transaction">, d
         const resultingStock = product.stock - quantity;
         const updated = await tx.product.updateMany({ where: { id: product.id, stock: product.stock }, data: { stock: resultingStock } });
         if (updated.count !== 1) throw new Error(`O stock de ${product.name} foi alterado. Tente novamente.`);
-        await tx.stockMovement.create({ data: { productId, type: StockMovementType.SALE, reason: StockMovementReason.SALE, customerName: data.customerName, saleOrigin: data.saleOrigin, saleGroupId, saleStatus: data.status, deliveryStatus: data.deliveryStatus, saleUnitPriceInCents: currentPrices[product.id], quantity, unitCostInCents: product.purchaseCostInCents > 0 ? product.purchaseCostInCents : null, previousStock: product.stock, resultingStock, notes: "Venda de perfume" + audit } });
+        await tx.stockMovement.create({ data: { productId, type: StockMovementType.SALE, reason: StockMovementReason.SALE, customerName, saleOrigin: data.saleOrigin, saleGroupId, saleStatus: data.status, deliveryStatus: data.deliveryStatus, saleUnitPriceInCents: currentPrices[product.id], quantity, unitCostInCents: product.purchaseCostInCents > 0 ? product.purchaseCostInCents : null, previousStock: product.stock, resultingStock, notes: "Venda de perfume" + audit } });
       }
       const decants = [
         ...data.kits.flatMap((kit, index) => kit.productIds.map((productId,kitSlot) => ({ productId,kitSlot, sizeMl: 5 as const, quantity: 1, kit: true as const, note: `Kit de decants · 5 ml · Kit ${index + 1} [kit:${kit.id}]` }))),
@@ -80,10 +85,14 @@ export async function saveCombinedSale(db: Pick<PrismaClient, "$transaction">, d
         const bottleMl = volume ? Number(volume[1].replace(",", ".")) : 0;
         const unitCostInCents = product.purchaseCostInCents > 0 && bottleMl > 0 ? Math.round(product.purchaseCostInCents * line.sizeMl / bottleMl) : null;
         const price = line.kit ? Math.floor(kitPrice/5)+(line.kitSlot<kitPrice%5?1:0) : currentPrices[`${product.id}:${line.sizeMl}ml`];
-        await tx.stockMovement.create({ data: { productId: product.id, type: StockMovementType.SALE, reason: StockMovementReason.DECANT, customerName: data.customerName, saleOrigin: data.saleOrigin, saleGroupId, saleStatus: data.status, deliveryStatus: data.deliveryStatus, saleUnitPriceInCents: price, quantity: line.quantity, unitCostInCents, previousStock: product.stock - (perfumeQuantities.get(product.id) ?? 0), resultingStock: product.stock - (perfumeQuantities.get(product.id) ?? 0), notes: line.note + audit } });
+        await tx.stockMovement.create({ data: { productId: product.id, type: StockMovementType.SALE, reason: StockMovementReason.DECANT, customerName, saleOrigin: data.saleOrigin, saleGroupId, saleStatus: data.status, deliveryStatus: data.deliveryStatus, saleUnitPriceInCents: price, quantity: line.quantity, unitCostInCents, previousStock: product.stock - (perfumeQuantities.get(product.id) ?? 0), resultingStock: product.stock - (perfumeQuantities.get(product.id) ?? 0), notes: line.note + audit } });
       }
+      if(data.discountKind==="PERCENT"&&data.discount>10000) throw Error("O desconto percentual não pode exceder 100%.");
+      const finalTotal=await prepareBusinessSale(tx,saleGroupId,data,actor?.id);
+      if(data.receivedInCents!==undefined&&data.receivedInCents>finalTotal) throw Error("O recebido excede o total da venda.");
+      if(data.status==="PAID"&&data.receivedInCents!==undefined&&data.receivedInCents!==finalTotal) throw Error("Uma venda paga deve estar liquidada.");
       const movements = await tx.stockMovement.findMany({ where: { saleGroupId, type: StockMovementType.SALE } });
-      if (actor) await recordInitialSalePayment(tx, saleGroupId, actor);
+      if (actor) await recordInitialSalePayment(tx, saleGroupId, actor, {amount:data.receivedInCents,method:data.paymentMethod,occurredAt:data.saleAt});
       return { saleGroupId, totalInCents: data.status === StockSaleStatus.OFFERED ? 0 : movements.reduce((sum, item) => sum + item.quantity * (item.saleUnitPriceInCents ?? 0), 0), alreadyRecorded: false };
   }, { maxWait: 10000, timeout: 60000 });
 }

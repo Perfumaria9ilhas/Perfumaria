@@ -47,21 +47,22 @@ export function accountView(lines: Line[], account?: Account | null, legacyHisto
       occurredAt: e.occurredAt.toISOString(), recordedAt: e.createdAt.toISOString(), reversesId: e.reversesId })),
   };
 }
-export type SaleAccountView = ReturnType<typeof accountView>;
+export type SaleAccountView = ReturnType<typeof accountView> & {cancelled?:boolean;business?:{channel:string;method:string;notes:string;discountInCents:number;subtotalInCents:number}};
 
 // Only for a newly created sale whose payment was explicitly confirmed now.
 // Existing sales are NEVER passed here and are not backfilled.
-export async function recordInitialSalePayment(tx: Prisma.TransactionClient, saleId: string, actor: { id: string; kind: string; name: string }) {
+export async function recordInitialSalePayment(tx: Prisma.TransactionClient, saleId: string, actor: { id: string; kind: string; name: string }, options?:{amount?:number;method?:string;occurredAt?:string}) {
   const lines = await tx.stockMovement.findMany({ where: { type: "SALE", OR: [{ saleGroupId: saleId }, { id: saleId }] }, include });
   if (!lines.length) return;
   const paid = lines.filter(l => l.saleStatus !== "PENDING" && money(l) > 0);
-  if (!paid.length) return;
+  if (!paid.length && !options?.amount) return;
   const opening = openingFor(lines);
   for (const line of paid) opening[line.id].paid = 0;
   await tx.saleAccount.create({ data: { id: saleId, opening, version: 1, items: { create: lines.map(l => ({movementId:l.id})) } } });
+  if(options?.amount!==undefined&&options.amount>0&&!paid.length){await tx.saleAccountEvent.create({data:{accountId:saleId,requestId:randomUUID(),kind:"PAYMENT",amount:options.amount,method:options.method,actorId:actor.kind+":"+actor.id,actorName:actor.name,occurredAt:options.occurredAt?new Date(options.occurredAt):new Date(),reason:"Pagamento parcial confirmado no registo da venda."}});return;}
   for (const line of paid) await tx.saleAccountEvent.create({ data: {
     accountId: saleId, requestId: randomUUID(), kind: "PAYMENT", amount: money(line), movementId: line.id,
-    actorId: `${actor.kind}:${actor.id}`, actorName: actor.name, occurredAt: new Date(),
+    actorId: `${actor.kind}:${actor.id}`, actorName: actor.name, occurredAt: options?.occurredAt?new Date(options.occurredAt):new Date(),method:options?.method,
     reason: "Pagamento confirmado no registo da venda; método não indicado.",
   } });
 }
@@ -72,10 +73,11 @@ export async function getSaleAccounts(db = prisma) {
     const lines = await tx.stockMovement.findMany({ where: { type: "SALE", customerName: { not: null } }, include, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const accounts = await tx.saleAccount.findMany({ include: { events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } } });
     const legacyAudit = await tx.stockMovement.findMany({where:{type:"ADJUSTMENT",notes:{startsWith:"Estado da venda "}},select:{notes:true,createdAt:true},orderBy:{createdAt:"asc"}});
+    const context=await tx.businessSale.findMany();
     const byId = new Map(accounts.map(a => [a.id, a]));
     const groups = new Map<string, Line[]>();
     for (const line of lines) { const id = line.saleGroupId ?? line.id; groups.set(id, [...(groups.get(id) ?? []), line]); }
-    return [...groups.values()].map(group => accountView(group, byId.get(group[0].saleGroupId ?? group[0].id), legacyAudit.filter(e=>e.notes?.startsWith(`Estado da venda ${group[0].saleGroupId ?? group[0].id} \u00b7`))));
+    return [...groups.values()].map(group => {const view=accountView(group,byId.get(group[0].saleGroupId??group[0].id),legacyAudit.filter(e=>e.notes?.startsWith("Estado da venda "+(group[0].saleGroupId??group[0].id)+" ·")));const business=context.find(c=>c.id===view.id);return {...view,business,cancelled:business?.cancelled??false,...(business?.cancelled?{outstanding:0,undelivered:0,items:view.items.map(i=>({...i,outstanding:0,undelivered:0}))}:{})};});
   }, { isolationLevel: "RepeatableRead", maxWait: 10000, timeout: 30000 });
 }
 
@@ -84,7 +86,7 @@ export const saleAccountCommand = z.object({
   kind: z.enum(["PAYMENT", "REVERSAL", "DELIVERY", "OPENING_CORRECTION"]),
   amount: z.number().int().min(-100_000_000).max(100_000_000).optional(),
   movementId: z.string().min(1).optional(), delivered: z.number().int().nonnegative().optional(),
-  method: z.enum(["CASH", "MBWAY", "TRANSFER", "CARD"]).optional(),
+  method: z.enum(["CASH", "MBWAY", "TRANSFER", "CARD", "OTHER"]).optional(),
   occurredAt: z.iso.datetime().optional(), reversesId: z.string().optional(), reason: z.string().trim().min(3).max(500).optional(),
 });
 type Command = z.infer<typeof saleAccountCommand>;
@@ -104,6 +106,7 @@ export async function changeSaleAccount(db: Pick<PrismaClient, "$transaction">, 
       if (!matches) throw new SaleConflict("O identificador já foi utilizado para outra operação.");
       return { alreadyRecorded: true };
     }
+    if((await tx.businessSale.findUnique({where:{id:command.saleId}}))?.cancelled)throw new SaleConflict("A venda foi cancelada; o histórico está protegido.");
     const lines = await tx.stockMovement.findMany({ where: { type: "SALE", OR: [{ saleGroupId: command.saleId }, { id: command.saleId }] }, include, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     if (!lines.length || (lines[0].saleGroupId ?? lines[0].id) !== command.saleId) throw new Error("Venda não encontrada.");
     let account = await tx.saleAccount.findUnique({ where: { id: command.saleId }, include: { events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } } });

@@ -61,6 +61,7 @@ function mapProductRow(
   return {
     id: product.id,
     catalogReference: "",
+    sku:product.sku,
     brandSlotLabel: "",
     name: product.name,
     brandId: product.brandId,
@@ -211,7 +212,7 @@ export async function getAdminStockTableData() {
     );
     const capacity = Math.max(getBrandCatalogCapacity(brandName), brandRows.length);
     brandRows.forEach((row, index) => {
-      row.catalogReference = String(brandOffset + index).padStart(3, "0");
+      row.catalogReference = row.sku || String(brandOffset + index).padStart(3, "0");
       row.brandSlotLabel = `${index + 1}/${capacity}`;
     });
     brandOffset += capacity;

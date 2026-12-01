@@ -1,56 +1,28 @@
-import Link from "next/link";
-import { AlertTriangle, ArrowRight, ClipboardList, Euro, Plus, TrendingUp, CalendarDays, ShoppingCart } from "lucide-react";
-import { AdminShell } from "@/components/admin/admin-shell";
-import { requireAdmin } from "@/lib/auth";
-import { DailyPerfumeCard } from "@/components/admin/daily-perfume-card";
-import { getStoreSettings } from "@/lib/store-settings";
-import { readHomepageState } from "@/lib/homepage-config";
-import { isEligibleDailyPerfume } from "@/lib/daily-perfume";
-import { getCatalogData, getAdminDashboardData } from "@/lib/data";
-import { getAdminStockTableData } from "@/lib/stock-server";
-import { CustomerReceivables } from "@/components/admin/customer-receivables";
-import { DashboardStock } from "@/components/admin/dashboard-stock";
-import { formatPrice } from "@/lib/format";
-
-function AttentionCard({ label, value, href, icon }: { label: string; value: number; href: string; icon: React.ReactNode }) {
-  return <Link href={href} className="group flex min-h-28 min-w-0 flex-col items-center justify-center gap-1.5 rounded-[1.4rem] border border-[color:var(--line)] bg-white p-2 text-center transition hover:border-[color:var(--gold)] hover:shadow-sm sm:flex-row sm:justify-start sm:gap-3 sm:p-4 sm:text-left">
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">{icon}</span>
-    <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[color:var(--ink)] sm:text-sm">{label}</span><strong className="mt-0.5 block font-serif text-2xl text-[color:var(--ink)] sm:text-3xl">{value}</strong></span>
-    <ArrowRight className="hidden h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:block" />
-  </Link>;
+import {DailyPerfumeCard} from "@/components/admin/daily-perfume-card";
+import {getStoreSettings} from "@/lib/store-settings";
+import {getCatalogData} from "@/lib/data";
+import {readHomepageState} from "@/lib/homepage-config";
+import {isEligibleDailyPerfume} from "@/lib/daily-perfume";
+import {getSaleAccounts} from "@/lib/sale-accounts";
+import {summarizeSalesFinance} from "@/lib/sales-finance";
+import {getAzoresDateStart} from "@/lib/date";
+import Link from 'next/link';
+import {AdminShell} from '@/components/admin/admin-shell';
+import {requireAdmin} from '@/lib/auth';
+import {prisma} from '@/lib/prisma';
+import {resolveStatisticsRange,previousStatisticsRange} from '@/lib/statistics';
+import {CustomerReceivables} from '@/components/admin/customer-receivables';
+import {formatPrice} from '@/lib/format';
+import {getAzoresDateKey} from '@/lib/date';
+export default async function AdminPage({searchParams}:{searchParams:Promise<{period?:string;from?:string;to?:string}>}){
+ await requireAdmin();const params=await searchParams;const input=params.period==='week'?{period:'custom',from:(()=>{const d=new Date(getAzoresDateKey()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);})(),to:getAzoresDateKey()}:params;const range=resolveStatisticsRange({...input,period:input.period??'month'});
+ const [sales,products,orders]=await Promise.all([getSaleAccounts(),prisma.product.findMany({select:{id:true,name:true,stock:true,lowStockAlert:true,active:true}}),prisma.purchaseOrder.findMany({where:{status:{notIn:['DRAFT','CANCELLED','RECEIVED']}},include:{items:true}})]);
+ const end=(key:string)=>{const d=new Date(key+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return getAzoresDateStart(d.toISOString().slice(0,10));};
+ const prev=previousStatisticsRange(range);const currentSales=sales.filter(s=>!s.cancelled&&s.createdAt>=getAzoresDateStart(range.from).toISOString()&&s.createdAt<end(range.to).toISOString());const ranking=new Map<string,{id:string;name:string;value:number}>();const byDay=new Map<string,number>();for(const sale of currentSales){const day=getAzoresDateKey(new Date(sale.createdAt));byDay.set(day,(byDay.get(day)??0)+sale.total);for(const item of sale.items){if(item.offered)continue;const row=ranking.get(item.productId)??{id:item.productId,name:item.name,value:0};row.value+=item.quantity;ranking.set(item.productId,row);}}
+ const series:{dateKey:string;revenue:number}[]=[];for(let d=new Date(range.from+'T12:00:00Z');d.toISOString().slice(0,10)<=range.to&&series.length<370;d.setUTCDate(d.getUTCDate()+1)){const dateKey=d.toISOString().slice(0,10);series.push({dateKey,revenue:byDay.get(dateKey)??0});}
+ const stats={sales:summarizeSalesFinance(sales,getAzoresDateStart(range.from),end(range.to)),allRankings:{sold:[...ranking.values()].sort((a,b)=>b.value-a.value)},series};const previous={sales:summarizeSalesFinance(sales,getAzoresDateStart(prev.from),end(prev.to))};
+ const change=previous.sales.soldValue?((stats.sales.soldValue-previous.sales.soldValue)/previous.sales.soldValue*100):null;const sold=new Map(stats.allRankings.sold.map(p=>[p.id,p.value]));const least=products.filter(p=>p.active).map(p=>({...p,units:sold.get(p.id)??0})).sort((a,b)=>a.units-b.units||a.name.localeCompare(b.name)).slice(0,5);const max=Math.max(1,...stats.series.map(d=>d.revenue??0));
+ return <AdminShell title="Dashboard" description="Visão geral do negócio, vendas e reposição."><div className="business-workspace"><form className="business-toolbar"><label>Período<select name="period" defaultValue={params.period??'month'}><option value="today">Hoje</option><option value="week">Esta semana</option><option value="month">Este mês</option><option value="year">Este ano</option><option value="custom">Personalizado</option></select></label><label>De<input name="from" type="date" defaultValue={range.from}/></label><label>Até<input name="to" type="date" defaultValue={range.to}/></label><button>Aplicar</button></form><p className="text-xs">{range.from} — {range.to} · Hora dos Açores. Stock e encomendas são valores atuais.</p><div className="business-toolbar">{[['/admin/stock?view=new-sale','Registar venda'],['/admin/stock?view=stock','Gerir stock'],['/admin/precos','Comparar preços'],['/admin/encomendas-fornecedores','Preparar encomenda'],['/admin/stock?view=sales&period=all','Vendas pendentes']].map(([href,label])=><Link className="business-panel" key={href} href={href}>{label} →</Link>)}</div><div className="business-metrics">{[['Valor vendido',formatPrice(stats.sales.soldValue)],['Recebido datado no período',formatPrice(stats.sales.receivedValue)],['Unidades vendidas',String(stats.allRankings.sold.reduce((s,p)=>s+p.value,0))],['Unidades disponíveis',String(products.reduce((s,p)=>s+p.stock,0))],['Referências',String(products.length)],['Stock baixo',String(products.filter(p=>p.stock>0&&p.stock<=p.lowStockAlert).length)],['Sem stock',String(products.filter(p=>p.stock===0).length)],['Encomendas pendentes',String(orders.length)],['Em trânsito',String(orders.filter(o=>o.status==='SHIPPED').length)],['Unidades por receber',String(orders.flatMap(o=>o.items).reduce((s,i)=>s+i.quantity-i.received,0))]].map(([label,value])=><div key={label} className="business-panel"><span>{label}</span><strong>{value}</strong></div>)}</div><p className="text-xs">{stats.sales.legacyPaidValue>0?`Vendas antigas com pagamento confirmado, mas sem data de recebimento: ${formatPrice(stats.sales.legacyPaidValue)}. Este valor não é atribuído artificialmente ao período.`:""}</p><p>{change===null?'Sem base de comparação no período anterior.':`${change>=0?'+':''}${change.toFixed(1)}% de valor vendido face ao período anterior.`}</p><div className="business-grid"><section className="business-panel"><h2>Evolução do valor vendido</h2><div className="flex h-44 items-end gap-1 overflow-x-auto pt-6">{stats.series.map(d=><Link key={d.dateKey} title={`${d.dateKey}: ${d.revenue===null?'Dados indisponíveis':formatPrice(d.revenue)}`} href={`/admin/estatisticas?period=custom&from=${d.dateKey}&to=${d.dateKey}`} className="min-w-2 flex-1 rounded-t bg-gradient-to-t from-yellow-800 to-yellow-500" style={{height:`${Math.max(2,(d.revenue??0)/max*100)}%`}}><span className="sr-only">{d.dateKey}</span></Link>)}</div>{series.length===370?<p>Gráfico limitado aos primeiros 370 dias; os indicadores usam todo o período selecionado.</p>:null}<Link href="/admin/estatisticas">Analisar todos os indicadores →</Link></section><section className="business-panel"><h2>Mais vendidos</h2>{stats.allRankings.sold.slice(0,5).map(p=><p key={p.id}><Link href={`/admin/produtos?editar=${p.id}`}>{p.name}</Link> · {p.value} un.</p>)}{!stats.allRankings.sold.length?<p>Sem vendas neste período.</p>:null}</section><section className="business-panel"><h2>Menos vendidos</h2>{least.map(p=><p key={p.id}><Link href={`/admin/produtos?editar=${p.id}`}>{p.name}</Link> · {p.units} un.</p>)}</section></div><CustomerReceivables dashboard/><details className="business-panel"><summary>Outras ferramentas da loja</summary><DailyTools/><Link href="/admin/loja">Página inicial da loja</Link></details></div></AdminShell>;
 }
 
-export default async function AdminPage() {
-  await requireAdmin();
-  const [data, settings, catalog, stock] = await Promise.all([getAdminDashboardData(), getStoreSettings(), getCatalogData(), getAdminStockTableData()]);
-
-  return <AdminShell title="Dashboard" description="O seu centro de trabalho diário.">
-    <div className="admin-dashboard">
-    <section className="admin-dashboard-actions grid gap-3 sm:grid-cols-2">
-      <Link href="/admin/stock?view=new-sale" className="flex min-h-24 items-center gap-4 rounded-[1.5rem] bg-[color:var(--gold)] px-5 py-4 text-white shadow-sm transition hover:bg-[color:var(--atlantic)]"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15"><Plus className="h-7 w-7" /></span><span><strong className="block text-lg">Nova venda</strong><span className="text-sm text-white/85">Registar uma nova venda</span></span></Link>
-      <Link href="/admin/stock?view=sales&period=all" className="flex min-h-24 items-center gap-4 rounded-[1.5rem] border border-[color:var(--line)] bg-white px-5 py-4 shadow-sm transition hover:border-[color:var(--gold)]"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[color:var(--line)]"><ClipboardList className="h-6 w-6 text-[color:var(--atlantic)]" /></span><span><strong className="block text-lg text-[color:var(--ink)]">Estado das vendas</strong><span className="text-sm text-slate-500">Ver e gerir todas as vendas</span></span></Link>
-    </section>
-
-    <DailyPerfumeCard key={settings.updatedAt?.toISOString()} products={catalog.products.filter(isEligibleDailyPerfume).map(({id,name,imageUrl,priceInCents,stock,brand})=>({id,name,imageUrl,priceInCents,stock,brand}))} selectedId={readHomepageState(settings.homepageConfig).perfumeOfDayId} version={settings.updatedAt!.toISOString()} />
-
-    <section className="admin-today mt-4 grid grid-cols-2 gap-3 xl:grid-cols-5" aria-label="Resumo de vendas">
-      {[
-        { label: "Vendas hoje", value: String(data.today.saleCount), href: "/admin/stock?view=sales&period=today", icon: ShoppingCart, note: "Vendas registadas" },
-        { label: "Recebido hoje", value: formatPrice(data.today.receivedValue), href: "/admin/stock?view=sales&period=today", icon: Euro, note: "Recebimentos datados, l\u00edquidos de anula\u00e7\u00f5es" },
-        { label: "Lucro estimado hoje", value: data.today.missingCost && !data.today.estimatedProfit ? "Incompleto" : formatPrice(data.today.estimatedProfit), href: "/admin/stock?view=sales&period=today", icon: TrendingUp, note: data.today.missingCost ? `Incompleto · ${data.today.missingCost} unidade(s) sem custo` : "Margem bruta estimada" },
-        { label: "Vendido hoje", value: formatPrice(data.today.soldValue), href: "/admin/stock?view=sales&period=today", icon: CalendarDays, note: "Valor das vendas registadas" },
-        { label: "Vendas do m\u00eas", value: String(data.month.saleCount), href: "/admin/stock?view=sales&period=month", icon: CalendarDays, note: "Vendas registadas \u00b7 A\u00e7ores" },
-      ].map(({ label, value, href, icon: Icon, note }) => <Link key={label} href={href} className="dashboard-metric min-w-0 rounded-2xl border bg-white p-3"><Icon size={20} className="mb-2 text-[color:var(--gold)]" /><span className="block text-xs text-slate-600">{label}</span><strong className="my-1 block break-words text-xl">{value}</strong><span className="block text-[10px] text-slate-500">{note}</span></Link>)}
-    </section>
-
-    <section className="mt-6"><h2 className="font-serif text-2xl text-[color:var(--ink)]">Pendentes e atenção</h2><div className="admin-attention-grid mt-3 grid grid-cols-1 gap-3">
-      <AttentionCard label="Stock baixo" value={data.attention.lowStock} href="/admin/stock?view=stock&status=low" icon={<AlertTriangle className="h-5 w-5" />} />
-    </div></section>
-
-    <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
-      <CustomerReceivables dashboard />
-      <DashboardStock rows={stock.rows.filter(row => row.active && row.stock > 0 && row.stock <= row.lowStockAlert).sort((a,b) => a.stock - b.stock || a.name.localeCompare(b.name, "pt")).slice(0,3)} />
-    </div>
-    </div>
-  </AdminShell>;
-}
+async function DailyTools(){const [settings,catalog]=await Promise.all([getStoreSettings(),getCatalogData()]);return <DailyPerfumeCard key={settings.updatedAt?.toISOString()} products={catalog.products.filter(isEligibleDailyPerfume).map(({id,name,imageUrl,priceInCents,stock,brand})=>({id,name,imageUrl,priceInCents,stock,brand}))} selectedId={readHomepageState(settings.homepageConfig).perfumeOfDayId} version={settings.updatedAt!.toISOString()}/>;}

@@ -2,7 +2,7 @@ import { getSaleAccounts, type SaleAccountView } from "./sale-accounts";
 
 export function summarizeSalesFinance(sales: SaleAccountView[], from: Date, to: Date) {
   const inPeriod = (value: string) => new Date(value) >= from && new Date(value) < to;
-  const cohort = sales.filter(s => inPeriod(s.createdAt));
+  const cohort = sales.filter(s => !s.cancelled && inPeriod(s.createdAt));
   const receipts = sales.flatMap(s => s.history.filter(e => (e.kind === "PAYMENT" || e.kind === "REVERSAL") && inPeriod(e.occurredAt)).map(e => ({ ...e, saleId: s.id })));
   const soldValue = cohort.reduce((n, s) => n + s.total, 0);
   return {

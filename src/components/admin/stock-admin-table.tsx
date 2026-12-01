@@ -1205,7 +1205,6 @@ function MobileSaleCard({ sale, expanded, onToggle, onCustomerHistory, onStatusC
       </div> : null}
     </div>
     {expanded ? <form onSubmit={onSave} className="space-y-4 border-t border-[color:var(--line)] bg-[color:var(--sand-soft)] p-4">
-      {sale.profit ? <p className="text-xs text-slate-600">Margem bruta estimada: {sale.profit.missingCost ? `Incompleta (${sale.profit.missingCost} unidade(s) sem custo) · parcela conhecida ${formatPrice(sale.profit.estimatedProfit)}` : formatPrice(sale.profit.estimatedProfit)}</p> : null}
       <Field label="Nome do cliente"><input name="customerName" defaultValue={sale.customerName} required minLength={2} className="h-12 w-full rounded-2xl border border-[color:var(--line)] bg-white px-4" /></Field>
       <Field label="Origem da venda"><select name="saleOrigin" defaultValue={sale.saleOrigin ?? ""} className="h-12 w-full rounded-2xl border border-[color:var(--line)] bg-white px-4"><option value="">Não indicada</option>{SALE_ORIGINS.map((origin) => <option key={origin} value={origin}>{origin}</option>)}</select></Field>
       {sale.items.map((item) => <div key={item.id} className="space-y-3 rounded-2xl border border-[color:var(--line)] bg-white p-3">

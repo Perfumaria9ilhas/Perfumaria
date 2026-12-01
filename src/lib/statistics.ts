@@ -65,13 +65,14 @@ export function resolveStatisticsRange(input: { period?: string; from?: string; 
 }
 
 export async function getStatisticsData(range: { from: string; to: string }) {
+  const cancelledIds=(await prisma.businessSale.findMany({where:{cancelled:true},select:{id:true}})).map(s=>s.id);
   const createdAt = { gte: getAzoresDateStart(range.from), lt: getAzoresDateStart(addDays(range.to, 1)) };
   const [daily, productDaily, searches, movements, firstDaily, firstProductDaily, firstSearch, firstSale, migratedVisitDays, finance] = await Promise.all([
     prisma.analyticsDaily.findMany({ where: { dateKey: { gte: range.from, lte: range.to } }, orderBy: { dateKey: "asc" } }),
     prisma.productAnalyticsDaily.findMany({ where: { dateKey: { gte: range.from, lte: range.to } }, include: { product: { select: { name: true, audience: true, brand: { select: { name: true } } } } } }),
     prisma.searchAnalyticsDaily.findMany({ where: { dateKey: { gte: range.from, lte: range.to } } }),
     prisma.stockMovement.findMany({
-      where: { type: StockMovementType.SALE, customerName: { not: null }, createdAt },
+      where: { type: StockMovementType.SALE, customerName: { not: null }, createdAt,id:{notIn:cancelledIds},OR:[{saleGroupId:null},{saleGroupId:{notIn:cancelledIds}}] },
       select: { id: true, saleGroupId: true, saleStatus: true, saleUnitPriceInCents: true, unitCostInCents: true, quantity: true, createdAt: true, reason: true, notes: true, productId: true, product: { select: { purchaseCostInCents: true, sizeLabel: true, name: true, audience: true, brand: { select: { name: true } } } } },
     }),
     prisma.analyticsDaily.findFirst({ orderBy: { dateKey: "asc" }, select: { dateKey: true } }),
@@ -140,7 +141,7 @@ export async function getStatisticsData(range: { from: string; to: string }) {
   const decantKitGroups = new Map<string, number>();
   for (const movement of paidMovements.filter((item) => item.reason === StockMovementReason.DECANT && /kit de decants/i.test(item.notes ?? ""))) {
     const groupId = kitMovementKey(movement);
-    decantKitGroups.set(groupId, Math.max(decantKitGroups.get(groupId) ?? 0, movement.quantity));
+    decantKitGroups.set(groupId, Math.max(decantKitGroups.get(groupId) ?? 0, Number(movement.notes?.match(/\[kit-quantidade:(\d+)\]/)?.[1]) || movement.quantity));
   }
   const paidDecantKits = [...decantKitGroups.values()].reduce((sum, quantity) => sum + quantity, 0);
 

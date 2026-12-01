@@ -16,10 +16,18 @@ type AdminNavSection = { label: string; items: AdminNavItem[] };
 const navSections: AdminNavSection[] = [
   { label: "Principal", items: [
     { href: "/admin", label: "Dashboard", icon: House },
-    { href: "/admin/estatisticas", label: "Estatísticas", icon: BarChart3 },
+    { href: "/admin/stock?view=new-sale", label: "Registar venda", icon: ClipboardList },
+    { href: "/admin/stock?view=sales&period=all", label: "Estado das vendas", icon: ClipboardList },
   ] },
   { label: "Gestão", items: [
-    { href: "/admin/stock?view=stock", label: "Stock", icon: Boxes },
+    { href: "/admin/stock?view=stock", label: "Gerir stock", icon: Boxes },
+    { href: "/admin/precos", label: "Comparar preços", icon: Tags },
+    { href: "/admin/encomendas-fornecedores", label: "Encomendas a fornecedores", icon: Boxes },
+    { href: "/admin/fornecedores", label: "Fornecedores", icon: Store },
+    { href: "/admin/clientes", label: "Clientes", icon: CircleUserRound },
+    { href: "/admin/relatorios", label: "Excel e relatórios", icon: FileText },
+    { href: "/admin/definicoes", label: "Definições", icon: FolderOpen },
+    { href: "/admin/estatisticas", label: "Estatísticas", icon: BarChart3 },
     { href: "/admin/produtos", label: "Produtos", icon: PackageSearch },
     { href: "/admin/descontos", label: "Descontos", icon: Tags },
   ] },
@@ -79,7 +87,7 @@ export function AdminShell({ title, description, children }: { title: string; de
 
   return <div className="admin-app min-h-screen overflow-x-hidden bg-[color:var(--sand-soft)]">
     <header className="admin-mobile-header lg:hidden">
-      <Link href="/admin" aria-label="9 Ilhas Admin"><Image src="/admin-pwa/icon-192.png" alt="" width={28} height={28} unoptimized /><span>9 ILHAS ADMIN</span></Link>
+      <Link href="/admin" aria-label="9 Ilhas Admin"><Image src="/logo-9-ilhas.svg" alt="" width={28} height={28} unoptimized /><span>9 ILHAS ADMIN</span></Link>
       <AdminNotifications />
     </header>
     <nav className="admin-bottom-nav lg:hidden" aria-label="Navegação principal mobile">
@@ -117,7 +125,7 @@ export function AdminShell({ title, description, children }: { title: string; de
 }
 
 function AdminIdentity() {
-  return <div><p className="font-serif text-2xl tracking-[0.15em] text-[color:var(--gold)]">9 ILHAS</p><p className="mt-1 text-[10px] uppercase tracking-[0.3em] text-[color:var(--atlantic)]">Perfumaria · Admin</p></div>;
+  return <div><Image src="/logo-9-ilhas.svg" alt="Perfumaria 9 Ilhas" width={180} height={72} unoptimized /><p className="mt-3 text-xs">Área de Administração</p></div>;
 }
 
 function AdminUser() {

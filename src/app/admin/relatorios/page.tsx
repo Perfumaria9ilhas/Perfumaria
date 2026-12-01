@@ -1,0 +1,6 @@
+import {BusinessImport} from "@/components/admin/business-import";
+import {AdminShell} from "@/components/admin/admin-shell";
+import {ProcurementWorkspace} from "@/components/admin/procurement-workspace";
+import {requireAdmin} from "@/lib/auth";
+import {getBuyingProducts} from "@/lib/procurement-data";
+export default async function Page(){const actor=await requireAdmin();return <AdminShell title="Excel e relatórios" description="A base de dados é a fonte principal da informação."><div className="business-workspace"><section className="business-panel"><h2>Relatórios por período</h2><form action="/api/admin/procurement/export" className="business-workspace business-fields sm:grid-cols-2"><label>Relatório<select name="scope"><option value="sales">Histórico de vendas</option><option value="profit">Rentabilidade com custos históricos</option><option value="statistics">Resumo comercial por período</option></select></label><label>Desde<input name="from" type="date" required/></label><label>Até<input name="to" type="date" required/></label><button>Exportar Excel</button></form></section><BusinessImport/><ProcurementWorkspace owner={actor.id!} mode="reports" products={await getBuyingProducts()}/></div></AdminShell>;}

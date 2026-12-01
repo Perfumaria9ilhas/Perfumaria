@@ -87,6 +87,7 @@ export async function PATCH(request: Request) {
   try {
     await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${parsed.data.saleGroupId}, 0))`;
+      if((await tx.businessSale.findUnique({where:{id:parsed.data.saleGroupId}}))?.cancelled)throw Error("A venda foi cancelada; o histórico está protegido.");
     const managed = await tx.saleAccount.findUnique({where: {id: parsed.data.saleGroupId}});
 
     const movements = await tx.stockMovement.findMany({
@@ -199,6 +200,7 @@ export async function DELETE(request: Request) {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${parsed.data.saleGroupId}, 0))`;
+      if((await tx.businessSale.findUnique({where:{id:parsed.data.saleGroupId}}))?.cancelled)throw Error("A venda foi cancelada; o histórico está protegido.");
       if (await tx.saleAccount.findUnique({where:{id:parsed.data.saleGroupId}})) throw new Error("Esta venda tem hist\u00f3rico financeiro protegido. N\u00e3o pode ser eliminada; anule os pagamentos com registo do motivo.");
 
       const movements = await tx.stockMovement.findMany({

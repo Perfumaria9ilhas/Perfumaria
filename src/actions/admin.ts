@@ -47,6 +47,7 @@ const productTypeSchema = z.object({
 const defaultProductImage = "";
 
 const productSchema = z.object({
+  sku:z.string().trim().max(80).optional(),
   id: z.string().optional(),
   version: z.string().datetime().optional(),
   creationId: z.string().uuid().optional(),
@@ -399,6 +400,7 @@ export async function saveProduct(_state: { error: string; existingProductId?: s
 
     const parsed = productSchema.parse({
       id: formData.get("id") || undefined,
+      sku:formData.get("sku")?.toString()||undefined,
       version: formData.get("version") || undefined,
       creationId: formData.get("creationId") || undefined,
       name: formData.get("name"),
@@ -456,6 +458,7 @@ export async function saveProduct(_state: { error: string; existingProductId?: s
 
     const data = {
       name: parsed.name,
+      sku:parsed.sku||null,
       brandId: parsed.brandId,
       categoryId: parsed.categoryId,
       description: parsed.description,

@@ -7,7 +7,7 @@ import { groupCustomerPendencies } from "../src/lib/customer-pendencies";
 import { summarizeSalesFinance } from "../src/lib/sales-finance";
 import { combinedSaleSchema, saveCombinedSale } from "../src/lib/combined-sale";
 import { getStatisticsData } from "../src/lib/statistics";
-import { getAzoresDateKey } from "../src/lib/date";
+import { getAzoresDateKey, getAzoresDayBounds } from "../src/lib/date";
 
 async function main() {
 assert.match(new URL(process.env.DATABASE_URL!).searchParams.get("schema") ?? "", /^account_test_\d+$/, "Isolated database required");
@@ -70,7 +70,7 @@ try {
   await assert.rejects(()=>db.stockMovement.delete({where:{id:current.items[0].id}}),"Managed history protected by foreign key");
   assert(!saleAccountCommand.safeParse({...pay,amount:0.5}).success);
   console.log("Mixed/legacy/stock checks passed; checking statistics");
-  const day=getAzoresDateKey();const statistics=await getStatisticsData({from:day,to:day});const all=await getSaleAccounts(db);const reference=summarizeSalesFinance(all,new Date(`${day}T00:00:00Z`),new Date(`${day}T23:59:59.999Z`));
+  const day=getAzoresDateKey();const statistics=await getStatisticsData({from:day,to:day});const all=await getSaleAccounts(db);const bounds=getAzoresDayBounds();const reference=summarizeSalesFinance(all,bounds.start,bounds.end);
   assert.equal(statistics.sales.receivedValue,reference.receivedValue);assert.equal(statistics.sales.soldValue,reference.soldValue);
   writeFileSync(".codex-dev/receivables-fixture.json",JSON.stringify({customerName,saleId:sale.saleGroupId,secondId:second.saleGroupId,productName:products[0].name}));
   console.log("PASS legacy states/no invented receipts, two sales/customer, 40+30 partial payments, explicit allocation, reversal/replay, delivery quantities, Carlos/Ana concurrency, kits/5ml/10ml, historic costs/stock preserved, protected deletion, statistics reconciliation. Isolated schema only.");

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { type AdminStockRow, normalizeStockSearch } from "@/lib/stock";
@@ -36,7 +37,7 @@ export function SearchableProductSelect({
     );
     if (!normalizedQuery) return ordered.slice(0, 30);
     return ordered.filter((product) =>
-      normalizeStockSearch(`${product.name} ${product.brandName}`).includes(normalizedQuery),
+      normalizeStockSearch(`${product.name} ${product.brandName} ${product.catalogReference} ${product.id}`).includes(normalizedQuery),
     ).slice(0, 30);
   }, [products, query]);
 
@@ -82,7 +83,7 @@ export function SearchableProductSelect({
               }}
               className="block w-full rounded-xl px-3 py-3 text-left text-sm text-[color:var(--ink)] hover:bg-[color:var(--sand-soft)]"
             >
-              <span className="font-medium">{product.name}</span>
+              <Image src={product.imageUrl||"/logo-9-ilhas.svg"} alt="" width={32} height={44} unoptimized className="float-left mr-2 h-11 w-8 object-contain"/><span className="font-medium">{product.name}</span>
               <span className="ml-1 text-slate-500">· {product.brandName} · {product.sizeLabel || "100 ml"} · {formatPrice(product.salePriceInCents)}</span>
             </button>
           )) : (

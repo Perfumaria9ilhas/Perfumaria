@@ -32,6 +32,7 @@ export function ProductEditor({ product, creationId, brands, categories, types }
     {product ? <><input type="hidden" name="id" value={product.id} /><input type="hidden" name="version" value={product.updatedAt.toISOString()} /><input type="hidden" name="currentImageUrl" value={product.imageUrl} /></> : <input type="hidden" name="creationId" value={creationId} />}
     {section("Informação", <>
       {field("Nome", <input name="name" defaultValue={product?.name} minLength={2} required className={input} />)}
+      {field("Código / referência", <input name="sku" defaultValue={product?.sku??""} maxLength={80} className={input}/>)}
       {select("brandId", "Marca", brands, product?.brandId)}
       {select("categoryId", "Categoria", categories, product?.categoryId)}
       {field("Público", <select name="audience" defaultValue={product?.audience ?? "UNISSEXO"} required className={input}>{productAudienceOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>)}

@@ -226,6 +226,8 @@ export async function DELETE(
         throw new Error("Movimento não encontrado.");
       }
 
+      if (/^(Receção encomenda |Cancelamento |Importação Excel |\[gestao:)/.test(movement.notes??"")) throw new Error("Movimento automático protegido. Corrija a quantidade com um novo movimento ou consulte a encomenda; o histórico não será apagado.");
+
       const product = await tx.product.findUnique({
         where: { id: productId },
         select: {
