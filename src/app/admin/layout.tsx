@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AdminPwa } from "@/components/admin/admin-pwa";
 import "./mobile.css";
+import "./premium.css";
 import { buildPageMetadata } from "@/lib/seo";
 import { getCurrentAdmin } from "@/lib/auth";
 import { AdminAccess } from "@/components/admin/admin-access";

@@ -14,7 +14,7 @@ type Item = { name: string; value: number; id?: string };
 type Selection = ReturnType<typeof statisticsSelection>;
 type RankingKey = keyof Data["allRankings"];
 const number = (value: number) => value.toLocaleString("pt-PT");
-const panel = "min-w-0 rounded-2xl border border-[color:var(--line)] bg-white p-3.5 sm:p-5";
+const panel = "statistics-panel min-w-0 rounded-2xl border border-[color:var(--line)] bg-white p-3.5 sm:p-5";
 const periods: { value: StatisticsPeriod; label: string }[] = [
   { value: "today", label: "Hoje" }, { value: "7d", label: "7 dias" }, { value: "30d", label: "30 dias" },
   { value: "month", label: "Este mês" }, { value: "year", label: "Este ano" }, { value: "custom", label: "Personalizado" },
@@ -34,7 +34,7 @@ function Comparison({ current, previous, lowerIsBetter = false }: { current: num
   return <span className={`text-[11px] ${positive ? "text-emerald-700" : "text-rose-700"}`}>{change > 0 ? "↑" : change < 0 ? "↓" : "="} {Math.abs(change).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}% <span className="text-slate-500">vs. período anterior</span></span>;
 }
 function Metric({ label, value, current, previous, icon, lowerIsBetter }: { label: string; value: string; current: number; previous: number; icon: React.ReactNode; lowerIsBetter?: boolean }) {
-  return <article className={`${panel} flex flex-col items-start gap-2 sm:flex-row sm:gap-3`}><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--sand-soft)] text-[color:var(--gold)]">{icon}</span><div className="min-w-0"><p className="text-xs text-slate-600">{label}</p><strong className="my-1 block break-words font-serif text-xl leading-tight text-[color:var(--ink)] sm:text-2xl">{value}</strong><Comparison current={current} previous={previous} lowerIsBetter={lowerIsBetter} /></div></article>;
+  return <article className={`premium-metric statistics-metric tone-${lowerIsBetter?'amber':label==='Total recebido'?'green':label==='Vendas pagas'?'blue':'gold'}`}><span className="metric-icon">{icon}</span><div className="metric-copy"><p className="metric-label">{label}</p><strong className="metric-value">{value}</strong><div className="metric-note"><Comparison current={current} previous={previous} lowerIsBetter={lowerIsBetter}/></div></div></article>;
 }
 function Modal({ title, children, trigger, description }: { title: string; children: React.ReactNode; trigger: React.ReactNode; description: string }) {
   return <Dialog.Root><Dialog.Trigger asChild>{trigger}</Dialog.Trigger><Dialog.Portal>
@@ -129,7 +129,7 @@ export function StatisticsView({ data, previous, overviewData, overview, selecti
     { label: "Reservas", key: "reservations", availability: "reservations" },
     { label: "Contactos gerais WhatsApp", key: "contacts", availability: "whatsapp" },
   ] as const;
-  return <div className="min-w-0 space-y-4">
+  return <div className="statistics-premium min-w-0 space-y-4">
     <section className={`${panel} space-y-3`} aria-label="Período das estatísticas"><div className="flex flex-wrap gap-1.5">{periods.map(period => <Link key={period.value} href={period.value === "custom" ? statisticsHref({ ...overview, period: "custom" }) : `/admin/estatisticas?period=${period.value}`} aria-current={overview.period === period.value ? "true" : undefined} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs sm:text-sm ${overview.period === period.value ? "border-[color:var(--gold)] bg-[color:var(--gold)] text-white" : "border-[color:var(--line)] hover:bg-[color:var(--sand-soft)]"}`}>{period.value === "custom" ? <CalendarDays className="h-4 w-4" /> : null}{period.label}</Link>)}</div>
       {overview.period === "custom" ? <form method="get" className="grid min-w-0 gap-3 sm:grid-cols-[1fr_1fr_auto]"><input type="hidden" name="period" value="custom" /><label className="min-w-0 text-xs text-slate-600">Data inicial<input required type="date" name="from" value={from} onChange={event => setFrom(event.target.value)} className="mt-1 h-11 w-full min-w-0 max-w-full rounded-xl border border-[color:var(--line)] px-2 text-sm" /></label><label className="min-w-0 text-xs text-slate-600">Data final<input required type="date" name="to" value={to} onChange={event => setTo(event.target.value)} className="mt-1 h-11 w-full min-w-0 max-w-full rounded-xl border border-[color:var(--line)] px-2 text-sm" /></label><button className="min-h-11 self-end rounded-xl bg-[color:var(--atlantic)] px-5 text-sm text-white">Aplicar</button></form> : null}
       <p className="text-xs text-slate-500">{selection.day ? "Detalhe do dia" : selection.month ? "Detalhe do mês" : "Período"}: {dateLabel(range.from)} – {dateLabel(range.to)} · Açores</p>
