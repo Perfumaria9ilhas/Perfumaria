@@ -23,7 +23,7 @@ export const homepageEditorSchema = z.object({
 }).strict();
 export type HomepageEditorConfig = z.infer<typeof homepageEditorSchema>;
 export type HomepageSection = keyof HomepageEditorConfig;
-export const homepageSectionLabels: Record<HomepageSection, string> = { hero: "Imagem principal", collections: "Categorias redondas", featured: "Preferidos dos Nossos Clientes", daily: "Perfume do Dia", promos: "Decants / Pasta Corporal / Ambientadores", trust: "Benefícios", seo: "Informação institucional / SEO", reviews: "Testemunhos" };
+export const homepageSectionLabels: Record<HomepageSection, string> = { hero: "Imagem principal", collections: "Categorias da loja", featured: "Preferidos dos Nossos Clientes", daily: "Perfume do Dia", promos: "Decants / Pasta Corporal / Ambientadores", trust: "Benefícios", seo: "Informação institucional / SEO", reviews: "Testemunhos" };
 
 type Settings = { heroTitle: string; heroDescription: string; heroPrimaryButtonLabel: string; heroImageUrl?: string | null; decantsImageUrl?: string | null; homeFeaturedTitle: string; homeFeaturedDescription: string; homeFeaturedButtonLabel: string; homeTestimonialsTitle: string; homeTestimonialsEyebrow: string; homepageConfig?: unknown };
 export function readHomepageState(value: unknown): { editor?: HomepageEditorConfig; perfumeOfDayId: string | null } {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { MapPin, MessageCircle, Minus, Plus, PackageCheck, Search, Share2, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { MapPin, MessageCircle, Minus, Plus, PackageCheck, Search, Share2, ShoppingBag, SlidersHorizontal, X, LayoutGrid, List } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/components/providers/cart-provider";
 import { formatPrice } from "@/lib/format";
@@ -31,6 +31,7 @@ import { TrackedWhatsAppLink } from "@/components/analytics/tracked-whatsapp-lin
 type CatalogClientProps = {
   products: CatalogProduct[];
   whatsappNumber: string;
+  initialSort?:SortOption;
 };
 
 const INITIAL_VISIBLE_PRODUCTS = 24;
@@ -152,14 +153,15 @@ function Toast({
   );
 }
 
-export function CatalogClient({ products, whatsappNumber }: CatalogClientProps) {
+export function CatalogClient({ products, whatsappNumber,initialSort="recommended" }: CatalogClientProps) {
   const { addItem } = useCart();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [selectedBrand, setSelectedBrand] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter | null>(null);
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [sortBy, setSortBy] = useState<SortOption>("recommended");
+  const search = searchParams.get("q") ?? "";
+  const [sortBy, setSortBy] = useState<SortOption>(initialSort);
+  const [listView,setListView]=useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_PRODUCTS);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, ProductSizeValue>>({});
@@ -308,6 +310,15 @@ export function CatalogClient({ products, whatsappNumber }: CatalogClientProps) 
     return getCatalogProductSize(product, activeFilter, selectedSizes);
   }
 
+  function setSearch(value: string) {
+    const params = new URLSearchParams(window.location.search);
+    if (value) params.set("q", value);
+    else params.delete("q");
+    // Native history keeps typing immediate and useSearchParams in sync without
+    // a server navigation for every key. Header searches and Back use this too.
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}${window.location.hash}`);
+  }
+
   function setProductSize(productId: string, size: ProductSizeValue) {
     setSelectedSizes((current) => ({
       ...current,
@@ -400,7 +411,7 @@ export function CatalogClient({ products, whatsappNumber }: CatalogClientProps) 
   }
 
   return (
-    <div className="min-w-0">
+    <div className={`store-catalog-layout ${listView?"store-list-view":""}`}>
       {!selectedProduct && toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
       <PublicDialog open={Boolean(selectedProduct)} onClose={closeProduct} title={selectedProduct?.name ?? "Produto"} hideTitle className="store-product-dialog">
         {selectedProduct ? <>
@@ -437,27 +448,29 @@ export function CatalogClient({ products, whatsappNumber }: CatalogClientProps) 
         </> : null}
       </PublicDialog>
 
+        <div className="store-search-row"><div className="store-search-field"><Search size={18} /><input aria-label="Pesquisar produtos" maxLength={80} value={search} onChange={(event) => { setSearch(event.target.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }} placeholder="Pesquise perfume ou marca…" type="search" /></div><button className="store-filter-button" onClick={openFilters} aria-haspopup="dialog" aria-expanded={mobileFiltersOpen}><SlidersHorizontal size={16} />Filtros{activeFilterCount ? ` (${activeFilterCount})` : ""}</button></div>
       <section className="store-catalog-toolbar" aria-label="Pesquisa e filtros">
-        <div className="store-search-row"><div className="store-search-field"><Search size={18} /><input aria-label="Pesquisar produtos" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }} placeholder="Pesquise perfume, marca ou inspiração…" type="search" /></div><button className="store-filter-button" onClick={openFilters} aria-haspopup="dialog" aria-expanded={mobileFiltersOpen}><SlidersHorizontal size={16} />Filtros{activeFilterCount ? ` (${activeFilterCount})` : ""}</button></div>
-        <div className="store-audience-chips" role="group" aria-label="Filtrar por público">{[{value: "", label: "Todos"}, {value: "FEMININO", label: "Feminino"}, {value: "MASCULINO", label: "Masculino"}, {value: "UNISSEXO", label: "Unissexo"}].map((option) => <button key={option.value} aria-pressed={audience === option.value} onClick={() => { setSelectedAudience(option.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}>{option.label}</button>)}</div>
+        <div className="store-sidebar-heading"><h2><SlidersHorizontal size={20}/>Filtros</h2><button onClick={clearFilters}>Limpar filtros</button></div>
+
+        <h3 className="store-sidebar-label">Género</h3><div className="store-audience-chips" role="group" aria-label="Filtrar por público">{[{value: "", label: "Todos"}, {value: "FEMININO", label: "Feminino"}, {value: "MASCULINO", label: "Masculino"}, {value: "UNISSEXO", label: "Unissexo"}].map((option) => <button key={option.value} aria-pressed={audience === option.value} onClick={() => { setSelectedAudience(option.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}>{option.label}</button>)}</div>
         <div className="store-filter-chips" aria-label="Coleções"><button aria-pressed={!collectionKey} onClick={() => changeCollection("")}>Todos</button>{collections.map((collection) => <button key={collection.key} aria-pressed={collectionKey === collection.key} onClick={() => changeCollection(collection.key)}>{collection.label}</button>)}</div>
         <div className="store-desktop-filters">
-          <label className="store-field">Marca<select value={selectedBrand} onChange={(event) => { setSelectedBrand(event.target.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}><option value="">Todas as marcas</option>{availableBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></label>
-          <label className="store-field">Categoria<select value={collectionKey} onChange={(event) => changeCollection(event.target.value)}><option value="">Todas as categorias</option>{collections.map((collection) => <option key={collection.key} value={collection.key}>{collection.label}</option>)}</select></label>
-          <label className="store-field">Ordenar por<select value={sortBy} onChange={(event) => { setSortBy(event.target.value as SortOption); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}>{sortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+          <label className="store-field">Marca<select aria-label="Marca" value={selectedBrand} onChange={(event) => { setSelectedBrand(event.target.value); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}><option value="">Todas as marcas</option>{availableBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></label>
+
+          <label className="store-field">Ordenar por<select aria-label="Ordenar por" value={sortBy} onChange={(event) => { setSortBy(event.target.value as SortOption); setVisibleCount(INITIAL_VISIBLE_PRODUCTS); }}>{sortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         </div>
       </section>
       <PublicDialog open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} title="Filtros" className="store-filter-sheet">
         <button className="store-icon store-dialog-close" aria-label="Fechar filtros" onClick={() => setMobileFiltersOpen(false)}><X size={20} /></button>
         <div className="store-filter-fields">
-          <label className="store-field">Marca<select value={draft.brand} onChange={(event) => setDraft({ ...draft, brand: event.target.value })}><option value="">Todas as marcas</option>{availableBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></label>
-          <label className="store-field">Categoria<select value={draft.collection} onChange={(event) => setDraft({ ...draft, collection: event.target.value })}><option value="">Todas as categorias</option>{collections.map((collection) => <option value={collection.key} key={collection.key}>{collection.label}</option>)}</select></label>
-          <label className="store-field">Público<select value={draft.audience} onChange={(event) => setDraft({ ...draft, audience: event.target.value })}><option value="">Todos os públicos</option><option value="MASCULINO">Masculino</option><option value="FEMININO">Feminino</option><option value="UNISSEXO">Unissexo</option></select></label>
-          <label className="store-field">Ordenar por<select value={draft.sort} onChange={(event) => setDraft({ ...draft, sort: event.target.value as SortOption })}>{sortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+          <label className="store-field">Marca<select aria-label="Marca" value={draft.brand} onChange={(event) => setDraft({ ...draft, brand: event.target.value })}><option value="">Todas as marcas</option>{availableBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></label>
+          <label className="store-field">Categoria<select aria-label="Categoria" value={draft.collection} onChange={(event) => setDraft({ ...draft, collection: event.target.value })}><option value="">Todas as categorias</option>{collections.map((collection) => <option value={collection.key} key={collection.key}>{collection.label}</option>)}</select></label>
+          <label className="store-field">Público<select aria-label="Público" value={draft.audience} onChange={(event) => setDraft({ ...draft, audience: event.target.value })}><option value="">Todos os públicos</option><option value="MASCULINO">Masculino</option><option value="FEMININO">Feminino</option><option value="UNISSEXO">Unissexo</option></select></label>
+          <label className="store-field">Ordenar por<select aria-label="Ordenar por" value={draft.sort} onChange={(event) => setDraft({ ...draft, sort: event.target.value as SortOption })}>{sortOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
         </div>
         <div className="store-filter-footer"><button className="store-button" onClick={() => { setSelectedBrand(draft.brand); changeCollection(draft.collection); setSelectedAudience(draft.audience); setSortBy(draft.sort); setMobileFiltersOpen(false); }}>Aplicar filtros</button><button className="store-button store-button-secondary" onClick={() => { clearFilters(); setDraft({ brand: "", collection: "", audience: "", sort: "recommended" }); }}>Limpar filtros</button></div>
       </PublicDialog>
-      <div className="store-catalog-count"><span>{filteredProducts.length} produtos</span>{hasActiveFilters ? <button onClick={clearFilters}>Limpar filtros</button> : null}</div>
+      <div className="store-catalog-count"><span>{filteredProducts.length} produtos encontrados</span>{hasActiveFilters ? <button onClick={clearFilters}>Limpar filtros</button> : <span className="store-active-filter">Todos</span>}<div className="store-view-controls"><button aria-label="Vista em grelha" aria-pressed={!listView} onClick={()=>setListView(false)}><LayoutGrid size={18}/></button><button aria-label="Vista em lista" aria-pressed={listView} onClick={()=>setListView(true)}><List size={18}/></button></div></div>
       {!filteredProducts.length ? <p className="store-empty">Nenhum produto encontrado com os filtros atuais.</p> : null}
       <section className="store-product-grid" aria-label="Produtos">
         {visibleProducts.map((product, index) => {

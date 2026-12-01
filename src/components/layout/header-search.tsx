@@ -6,6 +6,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { trackInternalSearch } from "@/lib/internal-analytics";
+import { normalizeCatalogSearchText } from "@/lib/catalog-search";
 
 import { PublicDialog } from "@/components/store/public-dialog";
 
@@ -21,7 +22,11 @@ type SearchResult = {
 export function HeaderSearch({ expanded = false }: { expanded?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [result, setResult] = useState<{query:string;products:SearchResult[];failed?:boolean}|null>(null);
+  const normalizedQuery = normalizeCatalogSearchText(query);
+  const currentResult = result?.query === normalizedQuery ? result : null;
+  const results = currentResult?.products ?? [];
+  const pending = Boolean(normalizedQuery && !currentResult);
   const inputRef = useRef<HTMLInputElement>(null);
   const trackedQuery = useRef("");
 
@@ -45,14 +50,15 @@ export function HeaderSearch({ expanded = false }: { expanded?: boolean }) {
       const response = await fetch(`/api/catalog-search?q=${encodeURIComponent(normalized)}`, {
         signal: controller.signal,
       });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("Search request failed");
       const data = (await response.json()) as { products: SearchResult[] };
-      setResults(data.products);
+      if (controller.signal.aborted) return;
+      setResult({query:normalizeCatalogSearchText(normalized),products:data.products});
       if (normalized.length >= 2 && trackedQuery.current !== normalized.toLocaleLowerCase("pt-PT")) {
         trackedQuery.current = normalized.toLocaleLowerCase("pt-PT");
         trackInternalSearch(normalized, data.products.length);
       }
-      } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setResults([]); }
+      } catch { if (!controller.signal.aborted) setResult({query:normalizeCatalogSearchText(normalized),products:[],failed:true}); }
     }, 160);
 
     return () => {
@@ -82,9 +88,9 @@ export function HeaderSearch({ expanded = false }: { expanded?: boolean }) {
                 aria-label="Pesquisar perfumes"
                 ref={inputRef}
                 value={query}
+                maxLength={80}
                 onChange={(event) => {
                   setQuery(event.target.value);
-                  if (!event.target.value.trim()) setResults([]);
                 }}
                 placeholder="Pesquisar perfumes…"
                 className="h-16 min-w-0 flex-1 bg-transparent text-base text-[color:var(--ink)] outline-none"
@@ -101,7 +107,7 @@ export function HeaderSearch({ expanded = false }: { expanded?: boolean }) {
 
             {query.trim() ? (
               <div className="max-h-[min(65svh,32rem)] overflow-y-auto p-2">
-                {results.length ? results.map((product) => (
+                {pending ? <p role="status" className="px-4 py-8 text-center text-sm text-slate-500">A pesquisar…</p> : currentResult?.failed ? <p role="alert" className="px-4 py-8 text-center text-sm text-slate-500">Não foi possível pesquisar. Tente novamente.</p> : results.length ? results.map((product) => (
                   <Link
                     key={product.id}
                     href={`/catalogo?produto=${encodeURIComponent(product.slug)}`}
@@ -129,7 +135,7 @@ export function HeaderSearch({ expanded = false }: { expanded?: boolean }) {
                 </Link>
               </div>
             ) : (
-              <p className="px-5 py-6 text-sm text-slate-500">Pesquise por nome, marca, inspiração, descrição ou público.</p>
+              <p className="px-5 py-6 text-sm text-slate-500">Pesquise pelo nome do produto ou pela marca.</p>
             )}
           </div>
       </PublicDialog>

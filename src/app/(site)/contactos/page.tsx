@@ -1,5 +1,10 @@
-import { permanentRedirect } from "next/navigation";
-
-export default function ContactosPage() {
-  permanentRedirect("/sobre-nos");
-}
+import Link from "next/link";
+import {ArrowRight,Mail,MapPin,Clock3,MessageCircle} from "lucide-react";
+import {EditorialHero} from "@/components/store/editorial";
+import {TrackedWhatsAppLink} from "@/components/analytics/tracked-whatsapp-link";
+import {SocialIcon} from "@/components/layout/social-icons";
+import {getStoreSettings,getSocialLinks} from "@/lib/store-settings";
+import {faqItems} from "@/lib/constants";
+import {buildPageMetadata} from "@/lib/seo";
+export const metadata=buildPageMetadata({title:"Contactos",description:"Fale com a Perfumaria 9 Ilhas. Apoio próximo por WhatsApp, email e redes sociais.",path:"/contactos"});
+export default async function Page(){const [s,social]=await Promise.all([getStoreSettings(),getSocialLinks()]);const whatsapp=`https://wa.me/${s.whatsappNumber.replace(/\D/g,"")}`;return <div className="store-container editorial-contact"><EditorialHero eyebrow="Perfumaria 9 Ilhas" title="Contactos" text="Estamos aqui para ajudar. Esclareça as suas dúvidas, peça uma recomendação ou fale connosco sobre a sua encomenda." festive/><section className="editorial-contact-grid"><TrackedWhatsAppLink href={whatsapp} contentName="Contactos da loja" className="editorial-contact-card"><MessageCircle/><span><h2>WhatsApp</h2><p>Apoio rápido e direto · {s.phone}</p></span><ArrowRight/></TrackedWhatsAppLink>{s.contactEmail?<a className="editorial-contact-card" href={`mailto:${s.contactEmail}`}><Mail/><span><h2>Email</h2><p>{s.contactEmail}</p></span><ArrowRight/></a>:null}{social.filter(link=>link.href&&link.label!=="WhatsApp").map(link=><a className="editorial-contact-card" href={link.href} key={link.label} target="_blank" rel="noopener noreferrer"><SocialIcon label={link.label}/><span><h2>{link.label}</h2><p>Siga-nos e descubra as novidades</p></span><ArrowRight/></a>)}</section><div className="editorial-contact-details"><section className="editorial-location"><MapPin size={32}/><p className="store-eyebrow">A nossa localização</p><h2>Praia da Vitória<br/>Ilha Terceira</h2><p>{s.location}</p><a className="store-button" href="https://www.google.com/maps/search/?api=1&query=Praia+da+Vit%C3%B3ria+Ilha+Terceira" target="_blank" rel="noopener noreferrer">Ver a localidade no mapa<ArrowRight size={17}/></a></section><section className="editorial-help"><Clock3/><h2>Atendimento próximo</h2><p>{s.openingHours}</p><p>Precisamos apenas de saber como podemos ajudar. Envie-nos a sua mensagem por WhatsApp ou email e respondemos assim que possível.</p><Link href="/condicoes">Consultar condições de compra<ArrowRight size={17}/></Link></section></div><section className="editorial-faq"><p className="store-eyebrow">Podemos ajudar?</p><h2>Perguntas frequentes</h2>{faqItems.map(f=><details key={f.question}><summary>{f.question}</summary><p>{f.answer}</p></details>)}</section></div>;}

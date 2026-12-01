@@ -60,7 +60,7 @@ export function SiteFooter({
               <Link className="block hover:text-[color:#44382d]" href="/politica-de-privacidade">
                 Política de Privacidade
               </Link>
-              <CookieSettingsButton />
+              <Link className="block" href="/promocoes">Promoções</Link><Link className="block" href="/kits">Kits</Link><Link className="block" href="/novidades">Novidades</Link><Link className="block" href="/contactos">Contactos</Link><CookieSettingsButton />
             </div>
           </div>
 

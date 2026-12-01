@@ -1,4 +1,5 @@
 import "./storefront.css";
+import "./editorial.css";
 import { FavoritesProvider } from "@/components/providers/favorites-provider";
 import { CookieConsentProvider } from "@/components/consent/cookie-consent-provider";
 import { FloatingWhatsApp } from "@/components/layout/floating-whatsapp";

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Heart, Menu, ShoppingBag, UserRound, X } from "lucide-react";
+import { Heart, Menu, ShoppingBag, UserRound, X, House, LayoutGrid, Tag, Truck, ShieldCheck, MessageCircle } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { CartDrawer } from "@/components/cart/cart-drawer";
@@ -11,8 +11,8 @@ import { SocialIcon, socialIconClass } from "@/components/layout/social-icons";
 import { useCart } from "@/components/providers/cart-provider";
 import { useFavorites } from "@/components/providers/favorites-provider";
 import { PublicDialog } from "@/components/store/public-dialog";
-import { navigationLinks } from "@/lib/constants";
 import type { PublicStoreSettings } from "@/lib/types";
+const navigationLinks=[{href:"/",label:"Início"},{href:"/catalogo",label:"Catálogo"},{href:"/promocoes",label:"Promoções"},{href:"/kits",label:"Kits"},{href:"/novidades",label:"Novidades"},{href:"/sobre-nos",label:"Sobre Nós"},{href:"/contactos",label:"Contactos"}];
 export function SiteHeader({ settings, socialLinks, currentCustomer }: {
  settings: PublicStoreSettings; socialLinks: { href?: string; label: string }[];
  currentCustomer?: { firstName: string; lastName: string } | null;
@@ -22,6 +22,7 @@ export function SiteHeader({ settings, socialLinks, currentCustomer }: {
  const { itemCount, openCart, hasHydrated } = useCart();
  const favorites = useFavorites();
  return <>
+ <div className="store-announcement"><span><Truck size={14}/>Entregas na Ilha Terceira</span><span>Envios para Portugal Continental e Ilhas</span><span><ShieldCheck size={14}/>Compra com confiança</span><span><MessageCircle size={14}/>Apoio por WhatsApp</span></div>
  <header className="store-header"><div className="store-header-inner">
  <button className="store-icon store-menu-toggle" aria-label="Abrir menu" aria-expanded={menuOpen} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
  <BrandLogo className="store-logo" />
@@ -37,5 +38,6 @@ export function SiteHeader({ settings, socialLinks, currentCustomer }: {
  <nav aria-label="Menu mobile" className="store-menu-links">{[...navigationLinks, { href: "/conta", label: "A minha conta" }].map((link) => <Link key={link.href} href={link.href} className={link.href === "/catalogo" ? "store-menu-catalog" : undefined} aria-current={pathname === link.href ? "page" : undefined} onClick={() => setMenuOpen(false)}>{link.label}</Link>)}</nav>
  <p className="store-muted">{settings.storeName} · Ilha Terceira, Açores</p>
  <div className="store-social-links" aria-label="Redes sociais">{socialLinks.map(({ href, label }) => href ? label === "WhatsApp" ? <TrackedWhatsAppLink key={label} href={href} ariaLabel={label} contentName="WhatsApp menu" className={`store-icon rounded-full ${socialIconClass(label)}`}><SocialIcon label={label} /></TrackedWhatsAppLink> : <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={`store-icon rounded-full ${socialIconClass(label)}`}><SocialIcon label={label} /></a> : null)}</div>
- </PublicDialog><CartDrawer /></>;
+ <Link className="store-menu-conditions" href="/condicoes" onClick={()=>setMenuOpen(false)}>Condições de compra e entrega</Link>
+ </PublicDialog><CartDrawer /><nav className="store-bottom-nav" aria-label="Navegação rápida da loja"><Link href="/" aria-current={pathname==="/"?"page":undefined}><House/><span>Início</span></Link><Link href="/catalogo" aria-current={pathname==="/catalogo"?"page":undefined}><LayoutGrid/><span>Catálogo</span></Link><Link href="/promocoes" aria-current={pathname==="/promocoes"?"page":undefined}><Tag/><span>Promoções</span></Link><button onClick={favorites.open}><Heart/><span>Favoritos</span></button><Link href="/conta" aria-current={pathname==="/conta"?"page":undefined}><UserRound/><span>Conta</span></Link></nav></>;
 }

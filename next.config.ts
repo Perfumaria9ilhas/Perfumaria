@@ -16,7 +16,12 @@ const nextConfig: NextConfig = {
   },
   images: {
     formats: ["image/avif", "image/webp"],
+    remotePatterns: [{protocol:"https",hostname:"www.perfumaria9ilhas.pt",pathname:"/api/upload-image"}],
     localPatterns: [
+      {
+        pathname: "/storefront/**",
+        search: "",
+      },
       {
         pathname: "/uploads/**",
       },

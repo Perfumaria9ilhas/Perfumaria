@@ -14,6 +14,7 @@ import {
   buildProductListJsonLd,
   safeJsonLd,
 } from "@/lib/seo";
+import {GiftRibbon} from "@/components/store/editorial";
 import { getStoreSettings } from "@/lib/store-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -47,5 +48,5 @@ export default async function Home() {
     reviews:<TrustHome reviews={reviews} stats={stats} eyebrow={config.reviews.eyebrow} title={config.reviews.title}/>,
   };
   const featuredJsonLd=buildProductListJsonLd(featuredProducts.slice(0,10),config.featured.title,"/");
-  return <div className="store-home store-container"><script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(featuredJsonLd)}}/>{(Object.keys(sections) as HomepageSection[]).filter(key=>config[key].active).sort((a,b)=>config[a].order-config[b].order).map(key=><React.Fragment key={key}>{sections[key]}</React.Fragment>)}</div>;
+  return <div className="store-home store-container"><script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(featuredJsonLd)}}/>{(Object.keys(sections) as HomepageSection[]).filter(key=>config[key].active).sort((a,b)=>config[a].order-config[b].order).map(key=><React.Fragment key={key}>{sections[key]}</React.Fragment>)}<GiftRibbon/></div>;
 }

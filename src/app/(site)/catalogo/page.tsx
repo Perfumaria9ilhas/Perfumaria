@@ -12,6 +12,7 @@ import {
   safeJsonLd,
 } from "@/lib/seo";
 import { getStoreSettings } from "@/lib/store-settings";
+import {EditorialHero} from "@/components/store/editorial";
 
 type CatalogPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -96,10 +97,10 @@ export default async function CatalogoPage({ searchParams }: CatalogPageProps) {
         </>
       ) : null}
 
-      <div className="store-catalog-heading">
+      {!selectedProduct?<EditorialHero eyebrow="Catálogo" title="Catálogo de perfumes" text="Descubra a nossa seleção de perfumes árabes originais."/>:null}
+      <div className="store-catalog-heading editorial-breadcrumb">
         <nav className="store-breadcrumb" aria-label="Localização"><Link href="/">Início</Link> › Catálogo</nav>
-        <h1>Catálogo</h1>
-        <p>Descubra toda a nossa seleção.</p>
+        {selectedProduct?<h1>Catálogo</h1>:null}
       </div>
       <CatalogClient products={products} whatsappNumber={settings.whatsappNumber} />
     </div>
