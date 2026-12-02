@@ -47,3 +47,8 @@ html:has(.premium-admin){font-size:15px;background:#f6f7f4}
 .premium-admin .receivables-panel .badge-blue{background:#fff4db;color:#b17c1c}.premium-admin .receivables-metrics .tone-blue{--tone:#b87e23;--tone-bg:#fff7e7;--tone-border:#f0e2be}
 .premium-admin .business-workspace button.filter-popover-toggle{display:none}.premium-admin .prices-table th{white-space:normal;font-size:10px;letter-spacing:.25px}.premium-admin .prices-table td:first-child{min-width:190px}.premium-admin .prices-table td:last-child{min-width:130px}.premium-admin .prices-table .price-actions{display:grid;gap:6px}.premium-admin .prices-table .price-actions button{width:100%;padding:7px 9px;min-height:32px}.premium-admin .prices-table th:nth-child(n+3):not(:nth-last-child(-n+2)){min-width:120px;max-width:140px}
 @media(max-width:767px){.premium-admin .business-workspace button.filter-popover-toggle{display:flex}.premium-admin .prices-table td:first-child,.premium-admin .prices-table td:last-child{min-width:0}.premium-admin .prices-table .price-actions{display:flex}.premium-admin .prices-table .price-actions button{width:auto;flex:1}}
+/* Supplier quotes are editable even before the first price exists. */
+.premium-admin .prices-table input[data-dirty=true]{background:#fff5d8!important;border-color:#c9a653!important;box-shadow:0 0 0 2px #c9a65315;color:#594619!important}
+.premium-admin .prices-table input[aria-invalid=true]{border-color:#dc6c6c!important;background:#fff2ef!important}
+.premium-admin .prices-table input::placeholder{color:#8f9687;font-size:11px}
+.premium-admin .prices-table input:disabled{opacity:.7;cursor:wait}
