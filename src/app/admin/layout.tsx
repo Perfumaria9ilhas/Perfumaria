@@ -11,9 +11,9 @@ export const metadata: Metadata = { ...buildPageMetadata({
   description: "Área de administração da Perfumaria 9 Ilhas.",
   path: "/admin",
   noIndex: true,
-}), manifest: "/admin/manifest.webmanifest", applicationName: "9 Ilhas Admin", appleWebApp: { capable: true, title: "9 Ilhas Admin", statusBarStyle: "black-translucent" }, icons: { apple: "/admin-pwa/apple-touch-icon.png" } };
+}), manifest: "/admin/manifest.webmanifest", applicationName: "9 Ilhas Admin", appleWebApp: { capable: true, title: "9 Ilhas Admin", statusBarStyle: "default" }, icons: { apple: "/admin-pwa/apple-touch-icon.png" } };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#151515" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#fffefa" };
 
 export default async function AdminLayout({
   children,
