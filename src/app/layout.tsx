@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import { CartProvider } from "@/components/providers/cart-provider";
 import { buildRootMetadata, buildStoreJsonLd, safeJsonLd } from "@/lib/seo";
@@ -15,6 +16,13 @@ const bodyFont = Montserrat({
   subsets: ["latin"],
   weight: ["500"],
 });
+
+// Keep native pinch zoom available; focus zoom is prevented by readable form text.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  userScalable: true,
+};
 
 export async function generateMetadata() {
   const settings = await getStoreSettings();
